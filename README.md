@@ -18,6 +18,9 @@ TO CONTRIBUTE!!! MORE INFO IN KLFASA.ORG It's our humble rural university.
 You can also check catsballsmatter.org too. We will be happy to see you around. 
 Have a nice day or night wherever you are!!!
 
+QUÉ HACE? CORTA VIDEOS EN PARTES IGUALES DEL TAMAÑO QUE TU LE DIGAS Y RENOMBRA LOS ARCHIVOS NUEVOS CON EL NOMBRE DEL VIDEO LARGO MAS _PARTE001 ETC.
+PONES EN TERMINAL DE LINUX cortarvideo +RUTA VIDEO A CORTAR + SEGUNDOS DE DURACION PIEZA EN NUMERO, 90 POR EJEMPLO Y LE DAS ENTER. LOS NUEVOS VIDEOS ESTARAN EN UNA CARPETA NUEVA CON EL NOMBRE DEL VIDEO LARGO_PARTES AL LADO DEL VIDEOLARGO.
+
 INSTALACION
 Puedo instalarlo en otro disco duro? Si, pero es para Linux.
     • Sí 👍. El .deb es un paquete completo.
