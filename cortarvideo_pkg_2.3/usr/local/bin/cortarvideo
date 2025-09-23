@@ -1,0 +1,95 @@
+#!/bin/bash
+# Mostrar versión
+# Mostrar versión leyendo el archivo control
+if [[ "$1" == "--version" ]]; then
+  VERSION=$(grep -m1 '^Version:' /usr/share/doc/cortarvideo/control 2>/dev/null | awk '{print $2}')
+  echo "cortarvideo versión ${VERSION:-desconocida}"
+  exit 0
+fi
+
+
+#
+# cortarvideo - Script para dividir un video en fragmentos con ffmpeg.
+# Uso:
+#   cortarvideo ruta/al/video.mp4 [duración_en_segundos]
+# Ejemplo:
+#   cortarvideo pelicula.mp4 300
+# (corta en fragmentos de 300s, default = 120s)
+
+INPUT="$1"
+SEGMENTO="${2:-60}"
+
+if [[ -z "$INPUT" ]]; then
+  echo "Uso: cortarvideo ruta/al/video [duración_en_segundos]"
+  exit 1
+fi
+
+# Obtener duración total en segundos
+DURACION=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$INPUT")
+DURACION=${DURACION%.*}
+
+if [[ -z "$DURACION" ]]; then
+  echo "❌ No se pudo obtener la duración del archivo. ¿Es un video válido?"
+  exit 1
+fi
+
+# Duración en hh:mm:ss
+HOURS=$(( DURACION / 3600 ))
+MINUTES=$(( (DURACION % 3600) / 60 ))
+SECONDS=$(( DURACION % 60 ))
+DURACION_HHMMSS=$(printf "%02d:%02d:%02d" $HOURS $MINUTES $SECONDS)
+
+# Calcular número de fragmentos
+PARTES=$(( (DURACION + SEGMENTO - 1) / SEGMENTO ))
+DIGITOS=${#PARTES}
+PATRON=$(printf "%%0%dd" "$DIGITOS")
+
+# Base del nombre
+BASENAME=$(basename "$INPUT")
+BASE="${BASENAME%.*}"
+EXT="${BASENAME##*.}"
+
+# Carpeta de salida (junto al archivo original)
+VIDEODIR=$(dirname "$INPUT")
+OUTDIR="${VIDEODIR}/${BASE}_partes"
+mkdir -p "$OUTDIR"
+
+# Playlist
+PLAYLIST="${OUTDIR}/${BASE}_playlist.txt"
+
+# Info previa
+echo "🎬 Archivo: $INPUT"
+echo "⏱️  Duración total: ${DURACION} s (${DURACION_HHMMSS})"
+echo "🔪 Fragmentos de: ${SEGMENTO} s"
+echo "📦 Se generarán: ${PARTES} partes"
+echo "📂 Carpeta de salida: $OUTDIR/"
+echo "📑 Playlist: $PLAYLIST"
+echo ""
+read -p "¿Quieres continuar? (s/n): " RESP
+
+[[ "$RESP" != "s" ]] && echo "Cancelado." && exit 0
+
+# Cortar con ffmpeg (ignora tmcd para evitar errores)
+ffmpeg -i "$INPUT" -map 0:v -map 0:a -c copy \
+  -f segment -segment_time $SEGMENTO -reset_timestamps 1 \
+  "${OUTDIR}/${BASE}_parte${PATRON}.${EXT}"
+
+# Crear playlist
+> "$PLAYLIST"
+for ((i=1; i<=PARTES; i++)); do
+    FILE=$(printf "${BASE}_parte${PATRON}.${EXT}" "$i")
+    echo "file '$FILE'" >> "$PLAYLIST"
+done
+
+echo ""
+echo "✅ Proceso terminado."
+echo "👉 Para reproducir en VLC: vlc --playlist ${PLAYLIST}"
+echo "👉 Para unir todos los fragmentos:"
+echo "    ffmpeg -f concat -safe 0 -i ${PLAYLIST} -c copy ${BASE}_unido.${EXT}"
+echo ""
+read -p "¿Quieres unirlos automáticamente ahora? (s/n): " UNIR
+
+if [[ "$UNIR" == "s" ]]; then
+  ffmpeg -f concat -safe 0 -i "$PLAYLIST" -c copy "${BASE}_unido.${EXT}"
+  echo "✅ Archivo unido generado: ${BASE}_unido.${EXT}"
+fi
